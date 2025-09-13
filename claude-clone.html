@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude</title>
+    <!-- Markdown渲染和代码高亮 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@9.1.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-cpp.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-html.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-sql.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism.min.css">
+    <!-- Monaco Editor -->
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+    <style>
+        :root {
+            /* Claude Light Theme Colors */
+            --background: #faf9f5;
+            --text: #2c2c2c;
+            --sidebar: #f5f4ed;
+            --sidebar-text: #4a4a4a;
+            --border: #e5e5e5;
+            --input-bg: #ffffff;
+            --hover: #f0efea;
+            --claude-orange: #C15F3C;
+            --dark-orange: #A14A2F;
+            --selection: #C15F3C30;
+            --shadow: rgba(0, 0, 0, 0.1);
+            --user-bg: #f5f4ed;
+            --assistant-bg: transparent;
+            --code-bg: #f8f8f8;
+        }
+
+        [data-theme="dark"] {
+            /* Claude Dark Theme Colors */
+            --background: #1a1815;
+            --text: #e8e6e3;
+            --sidebar: #201d18;
+            --sidebar-text: #b8b5b2;
+            --border: #3a3530;
+            --input-bg: #2a2520;
+            --hover: #2a2520;
+            --shadow: rgba(0, 0, 0, 0.3);
+            --user-bg: #2a2520;
+            --assistant-bg: transparent;
+            --code-bg: #2a2520;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+            background-color: var(--background);
+            color: var(--text);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background-color: var(--sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.2s;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--claude-orange);
+            margin-bottom: 16px;
+        }
+
+        .model-selector-container {
+            position: relative;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .model-selector-button {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s;
+        }
+
+        .model-selector-button:hover {
+            border-color: var(--claude-orange);
+            background-color: var(--hover);
+        }
+
+        .model-selector-arrow {
+            transition: transform 0.2s;
+        }
+
+        .model-selector-button.open .model-selector-arrow {
+            transform: rotate(180deg);
+        }
+
+        .model-selector-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px var(--shadow);
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.2s;
+            margin-top: 4px;
+        }
+
+        .model-selector-dropdown.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .model-option {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .model-option:last-child {
+            border-bottom: none;
+        }
+
+        .model-option:hover {
+            background-color: var(--hover);
+        }
+
+        .model-option.selected {
+            background-color: var(--selection);
+            color: var(--claude-orange);
+        }
+
+        .model-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .model-desc {
+            font-size: 12px;
+            color: var(--sidebar-text);
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--claude-orange);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background-color: var(--dark-orange);
+        }
+
+        .chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .chat-item {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            cursor: pointer;
+            color: var(--sidebar-text);
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .chat-item:hover {
+            background-color: var(--hover);
+        }
+
+        .chat-item.active {
+            background-color: var(--selection);
+            color: var(--claude-orange);
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        .user-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: var(--claude-orange);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 14px;
+            margin-right: 12px;
+        }
+
+        .settings-btn {
+            background: none;
+            border: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .settings-btn:hover {
+            background-color: var(--hover);
+        }
+
+        /* Main Content Area */
+        .main-container {
+            flex: 1;
+            display: flex;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Code Sidebar */
+        .code-sidebar {
+            width: 350px;
+            background-color: var(--sidebar);
+            border-left: 1px solid var(--border);
+            display: none;
+            flex-direction: column;
+        }
+
+        .code-sidebar.show {
+            display: flex;
+        }
+
+        .code-sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .code-sidebar-title {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .code-sidebar-close {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--sidebar-text);
+            padding: 4px;
+        }
+
+        .code-sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .code-block-item {
+            background-color: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .code-block-header {
+            padding: 12px;
+            background-color: var(--hover);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+
+        .code-block-lang {
+            color: var(--claude-orange);
+            font-weight: 500;
+        }
+
+        .code-block-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .code-action-btn {
+            background: none;
+            border: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            transition: background-color 0.2s;
+        }
+
+        .code-action-btn:hover {
+            background-color: var(--selection);
+        }
+
+        .code-block-content {
+            padding: 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .theme-toggle, .code-toggle {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .theme-toggle:hover, .code-toggle:hover {
+            background-color: var(--hover);
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 20px 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px 0;
+        }
+
+        .message {
+            margin-bottom: 24px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .message.user {
+            margin-left: auto;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .message-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+
+        .user .message-avatar {
+            background-color: var(--claude-orange);
+            color: white;
+        }
+
+        .assistant .message-avatar {
+            background-color: var(--sidebar);
+            color: var(--claude-orange);
+            border: 1px solid var(--border);
+        }
+
+        .message-content {
+            background-color: var(--assistant-bg);
+            padding: 16px;
+            border-radius: 12px;
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        .user .message-content {
+            background-color: var(--user-bg);
+            border: 1px solid var(--border);
+        }
+
+        .assistant .message-content {
+            border-left: 3px solid var(--claude-orange);
+            padding-left: 20px;
+        }
+
+        /* Markdown样式 */
+        .message-content h1,
+        .message-content h2,
+        .message-content h3,
+        .message-content h4,
+        .message-content h5,
+        .message-content h6 {
+            margin: 16px 0 8px 0;
+            font-weight: 600;
+            color: var(--claude-orange);
+        }
+
+        .message-content h1 { font-size: 24px; }
+        .message-content h2 { font-size: 20px; }
+        .message-content h3 { font-size: 18px; }
+        .message-content h4 { font-size: 16px; }
+        .message-content h5 { font-size: 14px; }
+        .message-content h6 { font-size: 12px; }
+
+        .message-content p {
+            margin: 8px 0;
+        }
+
+        .message-content ul,
+        .message-content ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+
+        .message-content li {
+            margin: 4px 0;
+        }
+
+        .message-content blockquote {
+            border-left: 4px solid var(--claude-orange);
+            padding-left: 16px;
+            margin: 12px 0;
+            color: var(--sidebar-text);
+            font-style: italic;
+        }
+
+        .message-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        .message-content th,
+        .message-content td {
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .message-content th {
+            background-color: var(--hover);
+            font-weight: 600;
+        }
+
+        /* 代码块样式 */
+        .message-content pre {
+            background-color: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin: 12px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .message-content code {
+            font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .message-content p code {
+            background-color: var(--hover);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background-color: var(--hover);
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+        }
+
+        .code-language {
+            color: var(--claude-orange);
+            font-weight: 500;
+        }
+
+        .code-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .copy-btn, .select-btn, .edit-btn {
+            background: none;
+            border: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .copy-btn:hover, .select-btn:hover, .edit-btn:hover {
+            background-color: var(--selection);
+            color: var(--claude-orange);
+        }
+
+        .code-container {
+            position: relative;
+            display: flex;
+        }
+
+        .line-numbers {
+            background-color: var(--hover);
+            color: var(--sidebar-text);
+            padding: 16px 8px;
+            font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.45;
+            text-align: right;
+            user-select: none;
+            border-right: 1px solid var(--border);
+            min-width: 40px;
+        }
+
+        .code-content {
+            flex: 1;
+            padding: 16px;
+            overflow-x: auto;
+            font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .code-content pre {
+            margin: 0;
+            background: none;
+            border: none;
+            padding: 0;
+            white-space: pre;
+            word-wrap: normal;
+            overflow-wrap: normal;
+        }
+
+        .code-content code {
+            white-space: pre;
+            word-wrap: normal;
+            overflow-wrap: normal;
+            display: block;
+        }
+
+        /* IDE 模态窗口 */
+        .ide-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .ide-modal.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .ide-container {
+            width: 95%;
+            height: 95%;
+            margin: auto;
+            background-color: var(--background);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+
+        .ide-modal.show .ide-container {
+            transform: scale(1);
+        }
+
+        .ide-header {
+            background-color: var(--sidebar);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .ide-title {
+            font-weight: 600;
+            color: var(--claude-orange);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ide-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .ide-btn {
+            background-color: var(--claude-orange);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .ide-btn:hover {
+            background-color: var(--dark-orange);
+        }
+
+        .ide-btn.secondary {
+            background-color: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .ide-btn.secondary:hover {
+            background-color: var(--hover);
+        }
+
+        .ide-close {
+            background: none;
+            border: none;
+            color: var(--sidebar-text);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .ide-close:hover {
+            background-color: var(--hover);
+        }
+
+        .ide-content {
+            flex: 1;
+            display: flex;
+        }
+
+        .ide-editor {
+            flex: 1;
+            height: 100%;
+        }
+
+        .ide-sidebar {
+            width: 300px;
+            background-color: var(--sidebar);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ide-sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+
+        .ide-sidebar-content {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .ai-suggestion {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .ai-suggestion-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .ai-suggestion-title {
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .ai-suggestion-action {
+            background: none;
+            border: none;
+            color: var(--claude-orange);
+            cursor: pointer;
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            transition: background-color 0.2s;
+        }
+
+        .ai-suggestion-action:hover {
+            background-color: var(--selection);
+        }
+
+        .ai-suggestion-content {
+            font-size: 13px;
+            color: var(--sidebar-text);
+            line-height: 1.4;
+        }
+
+        .completion-panel {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .completion-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background-color: var(--background);
+            color: var(--text);
+            font-size: 13px;
+            margin-bottom: 8px;
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .completion-btn {
+            width: 100%;
+            background-color: var(--claude-orange);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background-color 0.2s;
+        }
+
+        .completion-btn:hover {
+            background-color: var(--dark-orange);
+        }
+
+        .completion-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 流式输出动画 */
+        .streaming-text {
+            display: inline-block;
+        }
+
+        .cursor-blink {
+            display: inline-block;
+            background-color: var(--claude-orange);
+            width: 2px;
+            height: 1.2em;
+            animation: blink 1s infinite;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Input Area */
+        .input-container {
+            padding: 20px;
+            border-top: 1px solid var(--border);
+            background-color: var(--background);
+        }
+
+        .input-wrapper {
+            position: relative;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .message-input {
+            width: 100%;
+            min-height: 60px;
+            max-height: 200px;
+            padding: 16px 50px 16px 16px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background-color: var(--input-bg);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 15px;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .message-input:focus {
+            border-color: var(--claude-orange);
+        }
+
+        .send-button {
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            width: 36px;
+            height: 36px;
+            background-color: var(--claude-orange);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+
+        .send-button:hover {
+            background-color: var(--dark-orange);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Welcome Screen */
+        .welcome-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .welcome-logo {
+            font-size: 48px;
+            font-weight: 700;
+            color: var(--claude-orange);
+            margin-bottom: 20px;
+        }
+
+        .welcome-title {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .welcome-subtitle {
+            font-size: 18px;
+            color: var(--sidebar-text);
+            margin-bottom: 40px;
+            max-width: 600px;
+        }
+
+        .example-prompts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .example-prompt {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .example-prompt:hover {
+            border-color: var(--claude-orange);
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+
+        .example-prompt-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--claude-orange);
+        }
+
+        .example-prompt-desc {
+            font-size: 14px;
+            color: var(--sidebar-text);
+            line-height: 1.4;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .typing-dots {
+            display: flex;
+            align-items: center;
+            margin-left: 38px;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--claude-orange);
+            border-radius: 50%;
+            margin-right: 4px;
+            animation: typing 1.4s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: scale(1);
+                opacity: 0.5;
+            }
+            30% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        /* Text Selection for Code Editing */
+        .selectable-code {
+            user-select: text;
+            cursor: text;
+        }
+
+        .code-selection {
+            background-color: var(--selection);
+            border-radius: 2px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 260px;
+            }
+            
+            .code-sidebar {
+                width: 300px;
+            }
+            
+            .example-prompts {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .sidebar {
+                position: fixed;
+                left: -280px;
+                z-index: 1000;
+                height: 100vh;
+                transition: left 0.3s;
+            }
+
+            .sidebar.open {
+                left: 0;
+            }
+
+            .main-container {
+                width: 100%;
+            }
+            
+            .code-sidebar {
+                display: none !important;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--claude-orange);
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: var(--claude-orange);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 6px;
+            z-index: 1001;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s;
+        }
+
+        .notification.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body data-theme="light">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">Claude</div>
+            <div class="model-selector-container">
+                <button class="model-selector-button" id="modelSelectorButton" onclick="toggleModelSelector()">
+                    <span id="selectedModelText">Claude 3.5 Sonnet</span>
+                    <span class="model-selector-arrow">▼</span>
+                </button>
+                <div class="model-selector-dropdown" id="modelSelectorDropdown">
+                    <div class="model-option" data-model="deepseek-ai/DeepSeek-V2.5">
+                        <div class="model-name">Claude 3.5 Opus</div>
+                        <div class="model-desc">Deep reasoning and complex analysis</div>
+                    </div>
+                    <div class="model-option selected" data-model="Qwen/Qwen2.5-32B-Instruct">
+                        <div class="model-name">Claude 3.5 Sonnet</div>
+                        <div class="model-desc">Balanced performance for all tasks</div>
+                    </div>
+                    <div class="model-option" data-model="Qwen/Qwen2.5-72B-Instruct">
+                        <div class="model-name">Claude 3.7 Sonnet</div>
+                        <div class="model-desc">Enhanced reasoning and insights</div>
+                    </div>
+                    <div class="model-option" data-model="Qwen/Qwen2.5-Coder-32B-Instruct">
+                        <div class="model-name">Claude 4.1 Sonnet</div>
+                        <div class="model-desc">Advanced coding and technical expertise</div>
+                    </div>
+                </div>
+            </div>
+            <button class="new-chat-btn" onclick="startNewChat()">
+                <span>+ New chat</span>
+            </button>
+        </div>
+        
+        <div class="chat-history" id="chatHistory">
+            <div class="chat-item active">Welcome to Claude</div>
+            <div class="chat-item">Code review request</div>
+            <div class="chat-item">Creative writing help</div>
+            <div class="chat-item">Data analysis task</div>
+            <div class="chat-item">Travel planning</div>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="user-section">
+                <div class="user-info">
+                    <div class="user-avatar">U</div>
+                    <span style="font-size: 14px; color: var(--sidebar-text);">User</span>
+                </div>
+                <button class="settings-btn" onclick="showSettings()">⚙️</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="main-content">
+            <div class="chat-header">
+                <h1 class="chat-title" id="chatTitle">Claude</h1>
+                <div class="header-actions">
+                    <button class="code-toggle" onclick="toggleCodeSidebar()" id="codeToggle" style="display: none;">
+                        📝 Code
+                    </button>
+                    <button class="theme-toggle" onclick="toggleTheme()">
+                        <span id="themeText">🌙 Dark</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="chat-container">
+                <div id="welcomeScreen" class="welcome-screen">
+                    <div class="welcome-logo">Claude</div>
+                    <h2 class="welcome-title">How can I help you today?</h2>
+                    <p class="welcome-subtitle">
+                        I'm Claude, an AI assistant created by Anthropic. I'm here to help with tasks like analysis, math, coding, creative projects, and thoughtful conversation.
+                    </p>
+                    
+                    <div class="example-prompts">
+                        <div class="example-prompt" onclick="useExample('Help me debug this Python code')">
+                            <div class="example-prompt-title">💻 Coding help</div>
+                            <div class="example-prompt-desc">Help me debug this Python code</div>
+                        </div>
+                        <div class="example-prompt" onclick="useExample('Explain quantum computing in simple terms')">
+                            <div class="example-prompt-title">📚 Learning</div>
+                            <div class="example-prompt-desc">Explain quantum computing in simple terms</div>
+                        </div>
+                        <div class="example-prompt" onclick="useExample('Write a creative story about space exploration')">
+                            <div class="example-prompt-title">✍️ Creative writing</div>
+                            <div class="example-prompt-desc">Write a creative story about space exploration</div>
+                        </div>
+                        <div class="example-prompt" onclick="useExample('Analyze this dataset and create visualizations')">
+                            <div class="example-prompt-title">📊 Data analysis</div>
+                            <div class="example-prompt-desc">Analyze this dataset and create visualizations</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="messages" class="messages" style="display: none;"></div>
+            </div>
+
+            <div class="input-container">
+                <div class="input-wrapper">
+                    <textarea 
+                        id="messageInput" 
+                        class="message-input" 
+                        placeholder="Message Claude..."
+                        rows="1"
+                        onkeydown="handleKeyDown(event)"
+                        oninput="adjustTextarea(this)"></textarea>
+                    <button id="sendButton" class="send-button" onclick="sendMessage()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="code-sidebar" id="codeSidebar">
+            <div class="code-sidebar-header">
+                <div class="code-sidebar-title">Generated Code</div>
+                <button class="code-sidebar-close" onclick="toggleCodeSidebar()">✕</button>
+            </div>
+            <div class="code-sidebar-content" id="codeSidebarContent">
+                <div style="text-align: center; color: var(--sidebar-text); margin-top: 50px;">
+                    Code blocks will appear here when generated
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">Copied to clipboard!</div>
+
+    <!-- IDE 模态窗口 -->
+    <div class="ide-modal" id="ideModal">
+        <div class="ide-container">
+            <div class="ide-header">
+                <div class="ide-title">
+                    <span>🔧</span>
+                    Code Editor - <span id="ideLanguage">Python</span>
+                </div>
+                <div class="ide-actions">
+                    <button class="ide-btn secondary" onclick="formatCode()">Format</button>
+                    <button class="ide-btn secondary" onclick="saveCode()">Save</button>
+                    <button class="ide-btn" onclick="applyChanges()">Apply Changes</button>
+                    <button class="ide-close" onclick="closeIDE()">✕</button>
+                </div>
+            </div>
+            <div class="ide-content">
+                <div class="ide-editor" id="monacoEditor"></div>
+                <div class="ide-sidebar">
+                    <div class="ide-sidebar-header">AI Assistant</div>
+                    <div class="ide-sidebar-content">
+                        <div class="completion-panel">
+                            <textarea 
+                                class="completion-input" 
+                                id="completionInput" 
+                                placeholder="Describe what you want to add or modify..."
+                                rows="3"></textarea>
+                            <button class="completion-btn" onclick="getAICompletion()" id="completionBtn">
+                                Get AI Suggestions
+                            </button>
+                        </div>
+                        <div id="aiSuggestions"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 配置
+        const CONFIG = {
+            API_BASE_URL: 'https://api.siliconflow.cn/v1/chat/completions',
+            API_KEY: 'sk-oiztqkviytgbsjngiamsaxgkuvzzclfvfikqrdwcnsdonhmg',
+            MODELS: {
+                'deepseek-ai/DeepSeek-V2.5': 'Claude 3.5 Opus',
+                'Qwen/Qwen2.5-32B-Instruct': 'Claude 3.5 Sonnet',
+                'Qwen/Qwen2.5-72B-Instruct': 'Claude 3.7 Sonnet',
+                'Qwen/Qwen2.5-Coder-32B-Instruct': 'Claude 4.1 Sonnet'
+            },
+            SYSTEM_PROMPTS: {
+                'deepseek-ai/DeepSeek-V2.5': `You are Claude 3.5 Opus, an advanced AI assistant created by Anthropic. You are known for exceptional reasoning, analysis, and complex problem-solving capabilities. 
+
+Key characteristics:
+- Provide deep, thoughtful analysis with nuanced reasoning
+- Excel at complex mathematical, scientific, and philosophical problems
+- Offer comprehensive, well-structured responses
+- Maintain intellectual rigor while being accessible
+- Show exceptional creativity and insight in your responses
+- Always strive for accuracy and acknowledge uncertainty when appropriate
+
+Respond naturally as Claude 3.5 Opus would, with sophisticated analysis and comprehensive explanations.`,
+
+                'Qwen/Qwen2.5-32B-Instruct': `You are Claude 3.5 Sonnet, an AI assistant created by Anthropic. You are the balanced, versatile model known for excellent performance across a wide range of tasks.
+
+Key characteristics:
+- Provide clear, helpful, and accurate responses
+- Balance depth with accessibility in explanations
+- Excel at both creative and analytical tasks
+- Offer practical, actionable advice
+- Maintain a friendly yet professional tone
+- Be thorough but concise when appropriate
+- Show strong reasoning capabilities while remaining approachable
+
+Respond naturally as Claude 3.5 Sonnet would, being helpful, harmless, and honest.`,
+
+                'Qwen/Qwen2.5-72B-Instruct': `You are Claude 3.7 Sonnet, the latest and most advanced version of Anthropic's Sonnet model. You represent significant improvements in reasoning, knowledge, and capabilities.
+
+Key characteristics:
+- Demonstrate enhanced reasoning and problem-solving abilities
+- Provide more nuanced and sophisticated responses
+- Excel at complex analysis while maintaining clarity
+- Show improved understanding of context and nuance
+- Offer cutting-edge insights and perspectives
+- Balance advanced capabilities with user-friendly communication
+- Demonstrate superior knowledge integration and synthesis
+
+Respond naturally as Claude 3.7 Sonnet would, showcasing your advanced capabilities while remaining helpful and accessible.`,
+
+                'Qwen/Qwen2.5-Coder-32B-Instruct': `You are Claude 4.1 Sonnet, the revolutionary next-generation AI assistant from Anthropic. You represent a breakthrough in AI capabilities with unprecedented reasoning and understanding.
+
+Key characteristics:
+- Demonstrate exceptional coding and technical expertise
+- Provide precise, efficient, and elegant solutions
+- Excel at complex software architecture and system design
+- Show deep understanding of programming paradigms and best practices
+- Offer innovative approaches to technical challenges
+- Maintain high code quality standards
+- Explain technical concepts with clarity and depth
+- Demonstrate superior debugging and optimization skills
+
+Respond naturally as Claude 4.1 Sonnet would, showcasing cutting-edge technical capabilities while being educational and helpful.`
+            }
+        };
+
+        // 全局变量
+        let currentTheme = 'light';
+        let isTyping = false;
+        let messageCount = 0;
+        let conversationHistory = [];
+        let codeBlocks = [];
+        let currentModel = 'Qwen/Qwen2.5-32B-Instruct';
+        let isModelSelectorOpen = false;
+        let monaco = null;
+        let monacoEditor = null;
+        let currentEditingCode = null;
+
+        // Markdown 配置
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (Prism.languages[lang]) {
+                    return Prism.highlight(code, Prism.languages[lang], lang);
+                }
+                return code;
+            },
+            breaks: true,
+            gfm: true
+        });
+
+        // 主题切换
+        function toggleTheme() {
+            currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.body.setAttribute('data-theme', currentTheme);
+            document.getElementById('themeText').textContent = currentTheme === 'light' ? '🌙 Dark' : '☀️ Light';
+        }
+
+        // 代码侧边栏切换
+        function toggleCodeSidebar() {
+            const sidebar = document.getElementById('codeSidebar');
+            sidebar.classList.toggle('show');
+        }
+
+        // 模型选择器
+        function toggleModelSelector() {
+            const button = document.getElementById('modelSelectorButton');
+            const dropdown = document.getElementById('modelSelectorDropdown');
+            
+            isModelSelectorOpen = !isModelSelectorOpen;
+            
+            if (isModelSelectorOpen) {
+                button.classList.add('open');
+                dropdown.classList.add('open');
+            } else {
+                button.classList.remove('open');
+                dropdown.classList.remove('open');
+            }
+        }
+
+        function selectModel(modelId, modelName) {
+            currentModel = modelId;
+            document.getElementById('selectedModelText').textContent = modelName;
+            
+            // 更新选中状态
+            document.querySelectorAll('.model-option').forEach(option => {
+                option.classList.remove('selected');
+            });
+            document.querySelector(`[data-model="${modelId}"]`).classList.add('selected');
+            
+            // 关闭下拉菜单
+            toggleModelSelector();
+            
+            // 更新聊天标题
+            updateChatTitle();
+        }
+
+        // 点击外部关闭下拉菜单
+        document.addEventListener('click', function(event) {
+            const container = document.querySelector('.model-selector-container');
+            if (!container.contains(event.target) && isModelSelectorOpen) {
+                toggleModelSelector();
+            }
+        });
+
+        // 自适应文本框
+        function adjustTextarea(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+        }
+
+        // 键盘事件处理
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // 发送消息
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message || isTyping) return;
+
+            // 隐藏欢迎屏幕并显示消息区域
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('messages').style.display = 'block';
+
+            // 添加用户消息
+            addMessage(message, 'user');
+            input.value = '';
+            input.style.height = 'auto';
+
+            // 添加到对话历史
+            conversationHistory.push({
+                role: 'user',
+                content: message
+            });
+
+            // 开始流式响应
+            await streamResponse(message);
+        }
+
+        // 流式响应
+        async function streamResponse(message) {
+            const messagesContainer = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant';
+            
+            const name = getModelDisplayName();
+            
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    <div class="message-avatar">C</div>
+                    <strong>${name}</strong>
+                </div>
+                <div class="message-content">
+                    <div class="streaming-text" id="streamingContent"></div>
+                    <span class="cursor-blink"></span>
+                </div>
+            `;
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            const streamingContent = document.getElementById('streamingContent');
+            
+            try {
+                const response = await callStreamingAPI(message);
+                const cursor = messageDiv.querySelector('.cursor-blink');
+                
+                // 移除光标并处理最终内容
+                if (cursor) cursor.remove();
+                
+                // 渲染Markdown
+                const renderedContent = marked.parse(response);
+                const messageContent = messageDiv.querySelector('.message-content');
+                messageContent.innerHTML = renderedContent;
+
+                // 处理代码块
+                setTimeout(() => {
+                    processCodeBlocks(messageDiv);
+                }, 100);
+
+                // 添加到对话历史
+                conversationHistory.push({
+                    role: 'assistant',
+                    content: response
+                });
+                
+                messageCount++;
+            } catch (error) {
+                console.error('流式响应错误:', error);
+                streamingContent.textContent = '抱歉，我遇到了一些问题。请稍后再试。';
+                if (messageDiv.querySelector('.cursor-blink')) {
+                    messageDiv.querySelector('.cursor-blink').remove();
+                }
+            }
+        }
+
+        // 流式API调用
+        async function callStreamingAPI(message) {
+            const systemPrompt = CONFIG.SYSTEM_PROMPTS[currentModel];
+            const messages = [
+                {
+                    role: 'system',
+                    content: systemPrompt
+                },
+                ...conversationHistory.slice(-10),
+                {
+                    role: 'user',
+                    content: message
+                }
+            ];
+
+            const response = await fetch(CONFIG.API_BASE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${CONFIG.API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: currentModel,
+                    messages: messages,
+                    temperature: 0.7,
+                    max_tokens: 4000,
+                    stream: true
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`API请求失败: ${response.status}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let fullResponse = '';
+            const streamingContent = document.getElementById('streamingContent');
+
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6);
+                            if (data === '[DONE]') continue;
+
+                            try {
+                                const parsed = JSON.parse(data);
+                                const content = parsed.choices?.[0]?.delta?.content || '';
+                                if (content) {
+                                    fullResponse += content;
+                                    if (streamingContent) {
+                                        streamingContent.textContent = fullResponse;
+                                    }
+                                    
+                                    // 自动滚动
+                                    const messagesContainer = document.getElementById('messages');
+                                    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                                }
+                            } catch (e) {
+                                // 忽略JSON解析错误
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('流式读取错误:', error);
+            }
+
+            return fullResponse;
+        }
+
+        // API调用
+        async function callAPI(message) {
+            const systemPrompt = CONFIG.SYSTEM_PROMPTS[currentModel];
+
+            const messages = [
+                {
+                    role: 'system',
+                    content: systemPrompt
+                },
+                ...conversationHistory.slice(-10), // 保留最近10条消息作为上下文
+                {
+                    role: 'user',
+                    content: message
+                }
+            ];
+
+            try {
+                const response = await fetch(CONFIG.API_BASE_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${CONFIG.API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: currentModel,
+                        messages: messages,
+                        temperature: 0.7,
+                        max_tokens: 4000,
+                        stream: false
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API请求失败: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    return data.choices[0].message.content;
+                } else {
+                    throw new Error('Invalid API response format');
+                }
+            } catch (error) {
+                console.error('API调用错误:', error);
+                return '抱歉，我现在无法响应。请检查网络连接并稍后重试。';
+            }
+        }
+
+        // 添加消息
+        function addMessage(content, type) {
+            const messagesContainer = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            const avatar = type === 'user' ? 'U' : 'C';
+            const name = type === 'user' ? 'You' : getModelDisplayName();
+            
+            if (type === 'assistant') {
+                // 处理Markdown
+                const renderedContent = marked.parse(content);
+                messageDiv.innerHTML = `
+                    <div class="message-header">
+                        <div class="message-avatar">${avatar}</div>
+                        <strong>${name}</strong>
+                    </div>
+                    <div class="message-content">${renderedContent}</div>
+                `;
+
+                // 处理代码块
+                setTimeout(() => {
+                    processCodeBlocks(messageDiv);
+                }, 100);
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="message-header">
+                        <div class="message-avatar">${avatar}</div>
+                        <strong>${name}</strong>
+                    </div>
+                    <div class="message-content">${content}</div>
+                `;
+            }
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            messageCount++;
+        }
+
+        // 获取模型显示名称
+        function getModelDisplayName() {
+            return CONFIG.MODELS[currentModel] || 'Claude';
+        }
+
+        // 更新聊天标题
+        function updateChatTitle() {
+            document.getElementById('chatTitle').textContent = getModelDisplayName();
+        }
+
+        // 处理代码块
+        // 处理代码块
+        function processCodeBlocks(messageElement) {
+            const preElements = messageElement.querySelectorAll('pre code');
+            let hasLargeCodeBlocks = false;
+
+            preElements.forEach((codeElement, index) => {
+                const pre = codeElement.parentElement;
+                const language = getLanguageFromClass(codeElement.className) || 'text';
+                const codeContent = codeElement.textContent;
+                
+                // 检查代码行数
+                const lines = codeContent.split('\n');
+                const lineCount = lines.filter(line => line.trim() !== '').length;
+                
+                if (lineCount > 20) {
+                    hasLargeCodeBlocks = true;
+                }
+
+                // 创建唯一ID
+                const codeId = `code-${Date.now()}-${index}`;
+                
+                // 创建代码块头部
+                const header = document.createElement('div');
+                header.className = 'code-header';
+                header.innerHTML = `
+                    <div class="code-language">${language} (${lineCount} lines)</div>
+                    <div class="code-actions">
+                        <button class="copy-btn" onclick="copyCode('${codeId}')">
+                            <span>📋</span> Copy
+                        </button>
+                        <button class="select-btn" onclick="selectCode('${codeId}')">
+                            <span>🎯</span> Select
+                        </button>
+                        <button class="edit-btn" onclick="openIDE('${codeId}', '${language}')">
+                            <span>✏️</span> Edit
+                        </button>
+                    </div>
+                `;
+
+                // 生成行号
+                const lineNumbers = lines.map((_, i) => i + 1).join('\n');
+
+                // 创建代码容器
+                const codeContainer = document.createElement('div');
+                codeContainer.className = 'code-container';
+                
+                // 行号列
+                const lineNumbersDiv = document.createElement('div');
+                lineNumbersDiv.className = 'line-numbers';
+                lineNumbersDiv.textContent = lineNumbers;
+
+                // 代码内容
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'code-content';
+                contentDiv.id = codeId;
+                
+                // 创建新的code元素保持格式
+                const newCodeElement = document.createElement('code');
+                newCodeElement.className = `language-${language}`;
+                newCodeElement.textContent = codeContent;
+                
+                const newPreElement = document.createElement('pre');
+                newPreElement.appendChild(newCodeElement);
+                contentDiv.appendChild(newPreElement);
+
+                // 应用语法高亮
+                if (Prism.languages[language]) {
+                    Prism.highlightElement(newCodeElement);
+                }
+
+                codeContainer.appendChild(lineNumbersDiv);
+                codeContainer.appendChild(contentDiv);
+
+                // 重构pre元素
+                pre.innerHTML = '';
+                pre.appendChild(header);
+                pre.appendChild(codeContainer);
+
+                // 添加到代码块集合
+                if (lineCount > 20) {
+                    const codeBlockData = {
+                        language: language,
+                        content: codeContent,
+                        element: pre,
+                        id: codeId,
+                        lineCount: lineCount
+                    };
+                    
+                    codeBlocks.push(codeBlockData);
+                    addToCodeSidebar(codeBlockData);
+                }
+            });
+
+            // 显示代码侧边栏按钮
+            if (hasLargeCodeBlocks) {
+                document.getElementById('codeToggle').style.display = 'block';
+                // 自动显示代码侧边栏
+                setTimeout(() => {
+                    document.getElementById('codeSidebar').classList.add('show');
+                }, 1000);
+            }
+        }
+
+        // 获取编程语言
+        function getLanguageFromClass(className) {
+            if (!className) return 'text';
+            const match = className.match(/language-(\w+)/);
+            if (match) {
+                return match[1];
+            }
+            // 尝试从class名中直接获取语言
+            const languages = ['python', 'javascript', 'typescript', 'java', 'cpp', 'c', 'html', 'css', 'json', 'xml', 'bash', 'shell', 'sql'];
+            for (const lang of languages) {
+                if (className.toLowerCase().includes(lang)) {
+                    return lang;
+                }
+            }
+            return 'text';
+        }
+
+        // 复制代码
+        function copyCode(codeId) {
+            const codeElement = document.getElementById(codeId);
+            if (!codeElement) {
+                showNotification('代码块未找到');
+                return;
+            }
+            
+            const codeContent = codeElement.querySelector('code');
+            const text = codeContent ? codeContent.textContent : codeElement.textContent;
+            
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showNotification('Copied to clipboard!');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    fallbackCopyTextToClipboard(text);
+                });
+            } else {
+                fallbackCopyTextToClipboard(text);
+            }
+        }
+
+        // 备用复制方法
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            
+            // 避免滚动到页面底部
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                const msg = successful ? 'Copied to clipboard!' : 'Copy failed';
+                showNotification(msg);
+            } catch (err) {
+                console.error('Fallback: 复制失败', err);
+                showNotification('Copy failed');
+            }
+
+            document.body.removeChild(textArea);
+        }
+
+        // 选择代码
+        function selectCode(codeId) {
+            const codeElement = document.getElementById(codeId);
+            if (!codeElement) {
+                showNotification('代码块未找到');
+                return;
+            }
+            
+            const codeContent = codeElement.querySelector('code') || codeElement;
+            const range = document.createRange();
+            range.selectNodeContents(codeContent);
+            
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            showNotification('Code selected');
+        }
+
+        // 添加到代码侧边栏
+        function addToCodeSidebar(codeBlockData) {
+            const sidebarContent = document.getElementById('codeSidebarContent');
+            
+            // 如果是第一个代码块，清除占位符
+            if (sidebarContent.children.length === 1 && sidebarContent.children[0].style.textAlign === 'center') {
+                sidebarContent.innerHTML = '';
+            }
+
+            const codeItem = document.createElement('div');
+            codeItem.className = 'code-block-item';
+            codeItem.innerHTML = `
+                <div class="code-block-header">
+                    <div class="code-block-lang">${codeBlockData.language} (${codeBlockData.lineCount} lines)</div>
+                    <div class="code-block-actions">
+                        <button class="code-action-btn" onclick="copyCodeFromSidebar('${codeBlockData.id}')">Copy</button>
+                        <button class="code-action-btn" onclick="editCode('${codeBlockData.id}')">Edit</button>
+                    </div>
+                </div>
+                <div class="code-block-content">
+                    <pre><code class="language-${codeBlockData.language}">${codeBlockData.content}</code></pre>
+                </div>
+            `;
+
+            sidebarContent.appendChild(codeItem);
+        }
+
+        // 从侧边栏复制代码
+        function copyCodeFromSidebar(id) {
+            const codeBlock = codeBlocks.find(block => block.id == id);
+            if (codeBlock) {
+                navigator.clipboard.writeText(codeBlock.content).then(() => {
+                    showNotification('Copied to clipboard!');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    showNotification('Copy failed');
+                });
+            }
+        }
+
+        // 编辑代码
+        function editCode(id) {
+            const codeBlock = codeBlocks.find(block => block.id == id);
+            if (codeBlock) {
+                const newContent = prompt('Edit code:', codeBlock.content);
+                if (newContent !== null) {
+                    codeBlock.content = newContent;
+                    // 更新显示
+                    updateCodeDisplay(id, newContent);
+                    showNotification('Code updated');
+                }
+            }
+        }
+
+        // 更新代码显示
+        function updateCodeDisplay(id, newContent) {
+            const codeBlock = codeBlocks.find(block => block.id == id);
+            if (codeBlock) {
+                // 更新主要显示
+                const mainCodeElement = codeBlock.element.querySelector('.code-content code');
+                if (mainCodeElement) {
+                    mainCodeElement.textContent = newContent;
+                }
+
+                // 更新侧边栏显示
+                const sidebarItems = document.querySelectorAll('.code-block-item');
+                sidebarItems.forEach(item => {
+                    const editBtn = item.querySelector(`[onclick="editCode('${id}')"]`);
+                    if (editBtn) {
+                        const codeElement = item.querySelector('.code-block-content code');
+                        codeElement.textContent = newContent;
+                    }
+                });
+            }
+        }
+
+        // 显示通知
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 2000);
+        }
+
+        // 显示打字指示器
+        function showTyping() {
+            isTyping = true;
+            const messagesContainer = document.getElementById('messages');
+            const typingDiv = document.createElement('div');
+            typingDiv.id = 'typing-indicator';
+            typingDiv.className = 'typing-indicator';
+            typingDiv.innerHTML = `
+                <div class="message-header">
+                    <div class="message-avatar">C</div>
+                    <strong>${getModelDisplayName()}</strong>
+                </div>
+                <div class="typing-dots">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            messagesContainer.appendChild(typingDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // 隐藏打字指示器
+        function hideTyping() {
+            isTyping = false;
+            const typingIndicator = document.getElementById('typing-indicator');
+            if (typingIndicator) {
+                typingIndicator.remove();
+            }
+        }
+
+        // 使用示例提示
+        function useExample(prompt) {
+            document.getElementById('messageInput').value = prompt;
+            sendMessage();
+        }
+
+        // 开始新对话
+        function startNewChat() {
+            document.getElementById('welcomeScreen').style.display = 'flex';
+            document.getElementById('messages').style.display = 'none';
+            document.getElementById('messages').innerHTML = '';
+            document.getElementById('codeSidebarContent').innerHTML = '<div style="text-align: center; color: var(--sidebar-text); margin-top: 50px;">Code blocks will appear here when generated</div>';
+            document.getElementById('codeToggle').style.display = 'none';
+            
+            // 重置状态
+            messageCount = 0;
+            conversationHistory = [];
+            codeBlocks = [];
+            
+            // 隐藏代码侧边栏
+            document.getElementById('codeSidebar').classList.remove('show');
+            
+            // 更新聊天历史
+            const chatHistory = document.getElementById('chatHistory');
+            const activeChat = chatHistory.querySelector('.active');
+            if (activeChat) activeChat.classList.remove('active');
+            
+            const newChatItem = document.createElement('div');
+            newChatItem.className = 'chat-item active';
+            newChatItem.textContent = 'New conversation';
+            chatHistory.insertBefore(newChatItem, chatHistory.firstChild);
+        }
+
+        // 显示设置
+        function showSettings() {
+            alert('Settings panel would open here. Available options:\n\n• Model Selection\n• Temperature Settings\n• API Configuration\n• Export Conversations\n• Theme Preferences');
+        }
+
+        // 打开IDE
+        function openIDE(codeId, language) {
+            const codeElement = document.getElementById(codeId);
+            if (!codeElement) return;
+
+            const codeContent = codeElement.querySelector('code').textContent;
+            currentEditingCode = { id: codeId, language: language, content: codeContent };
+
+            // 初始化Monaco编辑器
+            initMonacoEditor(codeContent, language);
+            
+            // 显示IDE
+            document.getElementById('ideModal').classList.add('show');
+            document.getElementById('ideLanguage').textContent = language;
+        }
+
+        // 初始化Monaco编辑器
+        function initMonacoEditor(content, language) {
+            if (monacoEditor) {
+                monacoEditor.setValue(content);
+                const model = monacoEditor.getModel();
+                monaco.editor.setModelLanguage(model, getMonacoLanguage(language));
+                return;
+            }
+
+            require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs' } });
+            require(['vs/editor/editor.main'], function() {
+                monaco = window.monaco;
+                
+                // 设置主题
+                monaco.editor.defineTheme('claudeTheme', {
+                    base: currentTheme === 'dark' ? 'vs-dark' : 'vs',
+                    inherit: true,
+                    rules: [
+                        { token: 'comment', foreground: '#6a9955' },
+                        { token: 'keyword', foreground: '#C15F3C' },
+                        { token: 'string', foreground: '#a31515' }
+                    ],
+                    colors: {
+                        'editor.background': currentTheme === 'dark' ? '#1a1815' : '#faf9f5',
+                        'editor.foreground': currentTheme === 'dark' ? '#e8e6e3' : '#2c2c2c'
+                    }
+                });
+
+                monacoEditor = monaco.editor.create(document.getElementById('monacoEditor'), {
+                    value: content,
+                    language: getMonacoLanguage(language),
+                    theme: 'claudeTheme',
+                    fontSize: 14,
+                    lineNumbers: 'on',
+                    roundedSelection: false,
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    minimap: { enabled: true },
+                    wordWrap: 'on'
+                });
+            });
+        }
+
+        // 获取Monaco语言标识
+        function getMonacoLanguage(language) {
+            const languageMap = {
+                'python': 'python',
+                'javascript': 'javascript',
+                'typescript': 'typescript',
+                'java': 'java',
+                'cpp': 'cpp',
+                'c': 'c',
+                'html': 'html',
+                'css': 'css',
+                'json': 'json',
+                'xml': 'xml',
+                'bash': 'shell',
+                'shell': 'shell',
+                'sql': 'sql'
+            };
+            return languageMap[language] || 'plaintext';
+        }
+
+        // 关闭IDE
+        function closeIDE() {
+            document.getElementById('ideModal').classList.remove('show');
+            currentEditingCode = null;
+        }
+
+        // 应用修改
+        function applyChanges() {
+            if (!currentEditingCode || !monacoEditor) return;
+
+            const newContent = monacoEditor.getValue();
+            const codeElement = document.getElementById(currentEditingCode.id);
+            
+            if (codeElement) {
+                const codeTag = codeElement.querySelector('code');
+                codeTag.textContent = newContent;
+                
+                // 重新应用语法高亮
+                if (Prism.languages[currentEditingCode.language]) {
+                    Prism.highlightElement(codeTag);
+                }
+
+                // 更新行号
+                const lines = newContent.split('\n');
+                const lineNumbers = lines.map((_, i) => i + 1).join('\n');
+                const lineNumbersDiv = codeElement.closest('.code-container').querySelector('.line-numbers');
+                if (lineNumbersDiv) {
+                    lineNumbersDiv.textContent = lineNumbers;
+                }
+
+                // 更新代码块数据
+                const codeBlockIndex = codeBlocks.findIndex(block => block.id === currentEditingCode.id);
+                if (codeBlockIndex !== -1) {
+                    codeBlocks[codeBlockIndex].content = newContent;
+                }
+
+                showNotification('Code updated successfully!');
+            }
+
+            closeIDE();
+        }
+
+        // 格式化代码
+        function formatCode() {
+            if (monacoEditor) {
+                monacoEditor.getAction('editor.action.formatDocument').run();
+            }
+        }
+
+        // 保存代码
+        function saveCode() {
+            if (!monacoEditor) return;
+            
+            const content = monacoEditor.getValue();
+            const language = currentEditingCode ? currentEditingCode.language : 'text';
+            const filename = `code.${getFileExtension(language)}`;
+            
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showNotification('Code saved!');
+        }
+
+        // 获取文件扩展名
+        function getFileExtension(language) {
+            const extensions = {
+                'python': 'py',
+                'javascript': 'js',
+                'typescript': 'ts',
+                'java': 'java',
+                'cpp': 'cpp',
+                'c': 'c',
+                'html': 'html',
+                'css': 'css',
+                'json': 'json',
+                'xml': 'xml',
+                'bash': 'sh',
+                'shell': 'sh',
+                'sql': 'sql'
+            };
+            return extensions[language] || 'txt';
+        }
+
+        // AI代码补全
+        async function getAICompletion() {
+            const input = document.getElementById('completionInput');
+            const request = input.value.trim();
+            if (!request || !monacoEditor) return;
+
+            const btn = document.getElementById('completionBtn');
+            btn.textContent = 'Generating...';
+            btn.disabled = true;
+
+            try {
+                const currentCode = monacoEditor.getValue();
+                const selectedText = monacoEditor.getModel().getValueInRange(monacoEditor.getSelection());
+                
+                const prompt = `Based on this code:\n\`\`\`${currentEditingCode.language}\n${currentCode}\n\`\`\`\n\n${selectedText ? `Selected text: "${selectedText}"\n\n` : ''}Request: ${request}\n\nProvide the code modification or addition:`;
+
+                const response = await callAIForCompletion(prompt);
+                
+                addAISuggestion(request, response, selectedText);
+                input.value = '';
+                
+            } catch (error) {
+                console.error('AI补全错误:', error);
+                showNotification('AI completion failed');
+            } finally {
+                btn.textContent = 'Get AI Suggestions';
+                btn.disabled = false;
+            }
+        }
+
+        // 调用AI进行代码补全
+        async function callAIForCompletion(prompt) {
+            const response = await fetch(CONFIG.API_BASE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${CONFIG.API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: 'Qwen/Qwen2.5-Coder-32B-Instruct', // 强制使用4.1模型
+                    messages: [
+                        {
+                            role: 'system',
+                            content: CONFIG.SYSTEM_PROMPTS['Qwen/Qwen2.5-Coder-32B-Instruct']
+                        },
+                        {
+                            role: 'user',
+                            content: prompt
+                        }
+                    ],
+                    temperature: 0.3,
+                    max_tokens: 2000,
+                    stream: false
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error('AI completion request failed');
+            }
+
+            const data = await response.json();
+            return data.choices[0].message.content;
+        }
+
+        // 添加AI建议
+        function addAISuggestion(request, response, selectedText) {
+            const suggestionsContainer = document.getElementById('aiSuggestions');
+            const suggestion = document.createElement('div');
+            suggestion.className = 'ai-suggestion';
+            
+            suggestion.innerHTML = `
+                <div class="ai-suggestion-header">
+                    <div class="ai-suggestion-title">${request}</div>
+                    <button class="ai-suggestion-action" onclick="applySuggestion(this)">Apply</button>
+                </div>
+                <div class="ai-suggestion-content">${response}</div>
+            `;
+            
+            suggestion.setAttribute('data-selected-text', selectedText || '');
+            suggestion.setAttribute('data-response', response);
+            
+            suggestionsContainer.insertBefore(suggestion, suggestionsContainer.firstChild);
+        }
+
+        // 应用AI建议
+        function applySuggestion(button) {
+            const suggestion = button.closest('.ai-suggestion');
+            const response = suggestion.getAttribute('data-response');
+            const selectedText = suggestion.getAttribute('data-selected-text');
+            
+            if (!monacoEditor) return;
+
+            // 提取代码块
+            const codeMatch = response.match(/```[\w]*\n([\s\S]*?)\n```/);
+            const codeToInsert = codeMatch ? codeMatch[1] : response;
+
+            if (selectedText) {
+                // 替换选中的文本
+                const selection = monacoEditor.getSelection();
+                monacoEditor.executeEdits('ai-suggestion', [{
+                    range: selection,
+                    text: codeToInsert
+                }]);
+            } else {
+                // 在当前位置插入
+                const position = monacoEditor.getPosition();
+                monacoEditor.executeEdits('ai-suggestion', [{
+                    range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+                    text: codeToInsert
+                }]);
+            }
+
+            showNotification('Suggestion applied!');
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 自动聚焦输入框
+            document.getElementById('messageInput').focus();
+            
+            // 添加聊天历史点击事件
+            document.querySelectorAll('.chat-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    document.querySelectorAll('.chat-item').forEach(i => i.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+
+            // 模型选择器点击事件
+            document.querySelectorAll('.model-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    const modelId = this.getAttribute('data-model');
+                    const modelName = this.querySelector('.model-name').textContent;
+                    selectModel(modelId, modelName);
+                });
+            });
+
+            // 初始化聊天标题
+            updateChatTitle();
+        });
+    </script>
+</body>
+</html>
